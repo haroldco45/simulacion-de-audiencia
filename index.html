@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulación de Audiencia · Juzgado Laboral Colombia</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Code+Pro:wght@400;600&family=Barlow+Condensed:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --wood: #2c1a0e;
+    --wood2: #3d2410;
+    --parch: #f5f0e8;
+    --parch2: #ede5d0;
+    --ink: #1a1208;
+    --seal: #8b1a1a;
+    --seal2: #b52020;
+    --gold: #c9920a;
+    --gold2: #e8b020;
+    --teal: #1a5c5c;
+    --teal2: #2a8080;
+    --smoke: rgba(44,26,14,0.06);
+    --border: rgba(44,26,14,0.15);
+    --muted: rgba(26,18,8,0.5);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Libre Baskerville', serif;
+    background: #1a1008;
+    color: var(--parch);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Courtroom wood texture background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      repeating-linear-gradient(
+        92deg,
+        transparent,
+        transparent 120px,
+        rgba(255,255,255,0.012) 120px,
+        rgba(255,255,255,0.012) 121px
+      ),
+      linear-gradient(180deg, #1a1008 0%, #2c1a0e 40%, #1a1008 100%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── SPLASH ── */
+  #splash {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #0d0906;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 28px; text-align: center;
+    pointer-events: all;
+  }
+  #splash > * { position: relative; z-index: 1; }
+  #splash::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 40%, rgba(139,26,26,0.2) 0%, transparent 65%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .gavel-anim {
+    font-size: 56px; margin-bottom: 16px;
+    display: inline-block;
+    animation: gavel 2s ease-in-out infinite;
+    transform-origin: bottom right;
+  }
+  @keyframes gavel {
+    0%,70%,100%{transform:rotate(0deg)}
+    80%{transform:rotate(-25deg)}
+    90%{transform:rotate(5deg)}
+  }
+
+  .sp-seal {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 9px; font-weight: 600;
+    letter-spacing: 3px; text-transform: uppercase;
+    color: rgba(201,146,10,0.6);
+    border: 1px solid rgba(201,146,10,0.25);
+    padding: 5px 16px; margin-bottom: 20px;
+    display: inline-block;
+  }
+
+  #splash h1 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 38px; font-weight: 800;
+    line-height: 1; color: var(--parch);
+    text-transform: uppercase; letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  #splash h1 em { color: var(--gold2); font-style: normal; display: block; font-size: 28px; }
+
+  #splash .sp-case {
+    font-family: 'Source Code Pro', monospace;
+    font-size: 11px; color: rgba(245,240,232,0.4);
+    margin-bottom: 8px; letter-spacing: 1px;
+  }
+  #splash p {
+    font-size: 14px; line-height: 1.65; font-style: italic;
+    color: rgba(245,240,232,0.55); max-width: 320px;
+    margin-bottom: 28px;
+  }
+
+  .sp-btn {
+    background: var(--seal);
+    color: var(--parch); border: none;
+    padding: 14px 36px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700; font-size: 16px;
+    letter-spacing: 2px; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s;
+    border: 1px solid rgba(201,146,10,0.3);
+  }
+  .sp-btn:hover { background: var(--seal2); border-color: var(--gold); }
+  .sp-brand {
+    font-family: 'Source Code Pro', monospace;
+    font-size: 9px; color: rgba(201,146,10,0.3);
+    margin-top: 28px; letter-spacing: 1px;
+  }
+
+  /* ── APP ── */
+  #app { display: none; position: relative; z-index: 1; }
+
+  /* COURTROOM HEADER */
+  header {
+    background: rgba(13,9,6,0.97);
+    border-bottom: 2px solid var(--gold);
+    padding: 12px 16px 10px;
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(10px);
+  }
+  .h-top { display: flex; align-items: center; gap: 10px; margin-bottom: 11px; }
+  .h-icon { font-size: 20px; }
+  .h-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    color: var(--gold2); line-height: 1;
+  }
+  .h-sub {
+    font-family: 'Source Code Pro', monospace;
+    font-size: 9px; color: rgba(245,240,232,0.35);
+    margin-top: 3px; letter-spacing: 0.5px;
+  }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex-shrink: 0;
+    background: transparent;
+    border: 1px solid rgba(201,146,10,0.2);
+    color: rgba(245,240,232,0.4);
+    padding: 6px 12px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 1px; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  }
+  .tab.active { background: var(--seal); color: var(--parch); border-color: var(--seal); }
+
+  /* SECTIONS */
+  .sec { display: none; padding: 18px 16px 100px; max-width: 640px; margin: 0 auto; }
+  .sec.active { display: block; animation: fadeUp 0.35s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* SECTION HEADER */
+  .sec-header {
+    border-left: 4px solid var(--gold);
+    padding-left: 14px; margin-bottom: 20px;
+  }
+  .sec-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 26px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 1px;
+    color: var(--parch); line-height: 1;
+  }
+  .sec-sub {
+    font-family: 'Source Code Pro', monospace;
+    font-size: 10px; color: rgba(245,240,232,0.4);
+    margin-top: 5px; letter-spacing: 0.5px;
+  }
+
+  /* CASE FILE CARD */
+  .case-file {
+    background: rgba(245,240,232,0.05);
+    border: 1px solid rgba(201,146,10,0.2);
+    border-top: 3px solid var(--gold);
+    padding: 16px; margin-bottom: 14px;
+    position: relative;
+  }
+  .case-file::before {
+    content: attr(data-label);
+    position: absolute; top: -10px; left: 14px;
+    background: var(--gold);
+    color: var(--ink);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 9px; font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase;
+    padding: 2px 8px;
+  }
+  .case-file p {
+    font-size: 14px; line-height: 1.75;
+    color: rgba(245,240,232,0.78);
+    margin-bottom: 8px;
+  }
+  .case-file p:last-child { margin-bottom: 0; }
+
+  /* ── DIALOGUE CARDS ── */
+  .dialogue-scene { margin-bottom: 20px; }
+
+  .scene-label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase;
+    color: rgba(201,146,10,0.6);
+    margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .scene-label::after { content: ''; flex: 1; height: 1px; background: rgba(201,146,10,0.15); }
+
+  .speech {
+    display: flex; gap: 12px; margin-bottom: 14px;
+    animation: fadeUp 0.3s ease both;
+  }
+
+  /* Speaker avatars */
+  .avatar {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 18px;
+    border: 2px solid;
+    position: relative;
+  }
+  .avatar .av-name {
+    position: absolute; bottom: -16px; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Source Code Pro', monospace;
+    font-size: 7px; white-space: nowrap;
+    color: rgba(245,240,232,0.5); letter-spacing: 0.3px;
+  }
+
+  .avatar.juez { background: rgba(139,26,26,0.2); border-color: var(--seal); }
+  .avatar.emp-abg { background: rgba(26,92,92,0.2); border-color: var(--teal); }
+  .avatar.trabajador { background: rgba(201,146,10,0.15); border-color: var(--gold); }
+  .avatar.trab-abg { background: rgba(100,60,120,0.2); border-color: #8b5cf6; }
+
+  /* Speech bubble */
+  .bubble {
+    flex: 1; padding: 13px 15px;
+    border-radius: 2px; position: relative;
+    margin-top: 0;
+  }
+  .bubble.juez-bbl {
+    background: rgba(139,26,26,0.12);
+    border: 1px solid rgba(139,26,26,0.3);
+    border-left: 3px solid var(--seal);
+  }
+  .bubble.emp-bbl {
+    background: rgba(26,92,92,0.12);
+    border: 1px solid rgba(26,92,92,0.3);
+    border-left: 3px solid var(--teal);
+  }
+  .bubble.trab-bbl {
+    background: rgba(201,146,10,0.08);
+    border: 1px solid rgba(201,146,10,0.25);
+    border-left: 3px solid var(--gold);
+  }
+  .bubble.tabg-bbl {
+    background: rgba(100,60,120,0.1);
+    border: 1px solid rgba(139,92,246,0.25);
+    border-left: 3px solid #8b5cf6;
+  }
+
+  .speaker-tag {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .bubble.juez-bbl .speaker-tag { color: var(--seal2); }
+  .bubble.emp-bbl .speaker-tag { color: var(--teal2); }
+  .bubble.trab-bbl .speaker-tag { color: var(--gold2); }
+  .bubble.tabg-bbl .speaker-tag { color: #a78bfa; }
+
+  .bubble-text {
+    font-size: 14px; line-height: 1.75;
+    color: rgba(245,240,232,0.82);
+    font-style: italic;
+  }
+
+  /* Legal citations */
+  .legal-cite {
+    display: inline-block;
+    background: rgba(201,146,10,0.12);
+    border: 1px solid rgba(201,146,10,0.3);
+    padding: 2px 7px;
+    font-family: 'Source Code Pro', monospace;
+    font-size: 10px; color: var(--gold2);
+    font-style: normal; margin: 2px 2px;
+    vertical-align: middle;
+  }
+
+  /* Gavel strike */
+  .gavel-strike {
+    text-align: center; padding: 12px 0;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 3px; text-transform: uppercase;
+    color: rgba(139,26,26,0.5);
+    display: flex; align-items: center; gap: 10px; justify-content: center;
+    margin: 8px 0;
+  }
+  .gavel-strike::before, .gavel-strike::after {
+    content: ''; flex: 1; height: 1px; background: rgba(139,26,26,0.2);
+  }
+
+  /* Resolution box */
+  .resolution {
+    background: rgba(139,26,26,0.12);
+    border: 2px solid var(--seal);
+    padding: 18px; margin-bottom: 14px;
+    text-align: center;
+    position: relative;
+  }
+  .resolution::before {
+    content: '⚖ FALLO DEL JUZGADO ⚖';
+    display: block;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px; font-weight: 700;
+    letter-spacing: 3px; color: var(--seal2);
+    margin-bottom: 12px;
+  }
+  .resolution h2 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px; font-weight: 800;
+    letter-spacing: 1px; text-transform: uppercase;
+    margin-bottom: 10px; line-height: 1.1;
+  }
+  .resolution.favorable h2 { color: var(--gold2); }
+  .resolution.parcial h2 { color: #f59e0b; }
+  .resolution p {
+    font-size: 13px; line-height: 1.7;
+    color: rgba(245,240,232,0.75);
+  }
+
+  /* Law reference cards */
+  .law-ref {
+    background: rgba(245,240,232,0.04);
+    border: 1px solid rgba(201,146,10,0.15);
+    border-left: 3px solid var(--gold);
+    padding: 12px 14px; margin-bottom: 8px;
+  }
+  .law-ref-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    color: var(--gold2); margin-bottom: 5px;
+  }
+  .law-ref p { font-size: 12px; color: rgba(245,240,232,0.65); line-height: 1.65; }
+
+  /* Score/summary boxes */
+  .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .score-box {
+    padding: 14px; text-align: center;
+    border: 1px solid;
+  }
+  .score-box.emp { background: rgba(26,92,92,0.1); border-color: rgba(26,92,92,0.3); }
+  .score-box.trab { background: rgba(201,146,10,0.08); border-color: rgba(201,146,10,0.25); }
+  .score-box h3 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .score-box.emp h3 { color: var(--teal2); }
+  .score-box.trab h3 { color: var(--gold2); }
+  .score-n {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 36px; font-weight: 800; line-height: 1;
+  }
+  .score-box.emp .score-n { color: var(--teal2); }
+  .score-box.trab .score-n { color: var(--gold2); }
+  .score-lbl { font-size: 11px; color: rgba(245,240,232,0.4); margin-top: 4px; }
+
+  /* DISC */
+  .disc {
+    border: 1px solid rgba(245,240,232,0.08);
+    padding: 12px; margin-top: 16px;
+    font-family: 'Source Code Pro', monospace;
+    font-size: 9px; color: rgba(245,240,232,0.28);
+    text-align: center; line-height: 1.8; letter-spacing: 0.3px;
+  }
+
+  footer {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(13,9,6,0.98);
+    border-top: 1px solid rgba(201,146,10,0.2);
+    padding: 10px 16px 14px; text-align: center;
+    font-family: 'Source Code Pro', monospace;
+    font-size: 9px; color: rgba(201,146,10,0.3); z-index: 50;
+    letter-spacing: 1px; text-transform: uppercase;
+  }
+
+  /* Separator */
+  hr { border: none; border-top: 1px solid rgba(201,146,10,0.1); margin: 12px 0; }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="gavel-anim">🔨</div>
+  <div class="sp-seal">Juzgado Laboral del Circuito · Colombia · 2026</div>
+  <h1>Simulación de<br><em>Audiencia Judicial</em></h1>
+  <p class="sp-case">EXPEDIENTE No. SIM-2026-LAB-0047</p>
+  <p>Trabajador pensionado en RAIS demanda ineficacia del traslado. Lleva 3 años sin mesada. Empresa paga salario sin justificación de rendimiento.</p>
+  <button class="sp-btn" onclick="goApp()">⚖ Abrir Audiencia</button>
+  <p class="sp-brand">Desarrollada por Vibras Positivas HM — Derechos de Autor Reservados</p>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header>
+    <div class="h-top">
+      <span class="h-icon">⚖️</span>
+      <div>
+        <p class="h-title">Audiencia Judicial Simulada · Juzgado Laboral</p>
+        <p class="h-sub">Exp. SIM-2026-LAB-0047 · Régimen RAIS → Colpensiones · Supernumerario</p>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" onclick="show('expediente',this)">Expediente</button>
+      <button class="tab" onclick="show('apertura',this)">Apertura</button>
+      <button class="tab" onclick="show('empresa',this)">Empresa</button>
+      <button class="tab" onclick="show('trabajador',this)">Trabajador</button>
+      <button class="tab" onclick="show('debate',this)">Debate</button>
+      <button class="tab" onclick="show('fallo',this)">Fallo</button>
+      <button class="tab" onclick="show('leyes',this)">Leyes</button>
+    </nav>
+  </header>
+
+  <!-- ── EXPEDIENTE ── -->
+  <div id="expediente" class="sec active">
+    <div class="sec-header">
+      <p class="sec-title">El Expediente</p>
+      <p class="sec-sub">// FICHA TÉCNICA DEL CASO · EXPEDIENTE SIM-2026-LAB-0047</p>
+    </div>
+
+    <div class="case-file" data-label="Partes del proceso">
+      <p><strong>Demandante:</strong> Sr. Carlos Humberto Vargas Medina — Trabajador. Supernumerario área comercial. C.C. 7.XXX.XXX</p>
+      <p><strong>Demandada:</strong> Distribuidora Distrileco S.A.S — Empresa empleadora. NIT: 900.XXX.XXX-X</p>
+      <p><strong>Proceso:</strong> Ineficacia del traslado al Régimen de Ahorro Individual con Solidaridad (RAIS) + estabilidad laboral reforzada + pretensión subsidiaria de continuidad del contrato</p>
+      <p><strong>Juez:</strong> Dra. Gloria Patricia Suárez Herrera — Juzgado 3° Laboral del Circuito</p>
+    </div>
+
+    <div class="case-file" data-label="Hechos probados">
+      <p><strong>1.</strong> El trabajador cotizó durante 22 años al ISS (hoy Colpensiones) y se trasladó al fondo privado <em>Porvenir</em> en el año 2002, cuando tenía 38 años de edad.</p>
+      <p><strong>2.</strong> En 2023, al cumplir 59 años y verificar la mesada proyectada del RAIS ($980.000 aprox.), constató que era significativamente inferior a la que obtendría en Colpensiones bajo el régimen de transición del Art. 36 de la Ley 100/93 (~$3.200.000).</p>
+      <p><strong>3.</strong> Contrató abogado y presentó demanda de ineficacia del traslado argumentando que en 2002 no recibió la asesoría completa e imparcial exigida por la ley.</p>
+      <p><strong>4.</strong> El proceso lleva <strong>3 años</strong> sin sentencia definitiva en primera instancia.</p>
+      <p><strong>5.</strong> La empresa lo reubicó como <strong>supernumerario</strong> del área comercial para cubrimiento de vacaciones y ausencias.</p>
+      <p><strong>6.</strong> El trabajador se ha negado a cubrir la zona asignada (municipios del Oriente Antioqueño) argumentando "estados de salud" sin presentar certificado médico con restricciones funcionales específicas.</p>
+      <p><strong>7.</strong> La empresa notificó formalmente por escrito la asignación y requirió certificado médico. El trabajador no lo presentó dentro del plazo otorgado.</p>
+    </div>
+
+    <div class="case-file" data-label="Pretensiones del trabajador">
+      <p>1. Que se declare la <strong>ineficacia del traslado</strong> al RAIS y se ordene su reintegro a Colpensiones.</p>
+      <p>2. Que mientras dure el proceso, se declare su <strong>estabilidad laboral reforzada</strong> y se prohíba a la empresa terminar el contrato.</p>
+      <p>3. Que se condene a la empresa al pago de todos los salarios, prestaciones y aportes durante el tiempo transcurrido.</p>
+    </div>
+
+    <div class="case-file" data-label="Defensa de la empresa">
+      <p>1. El trabajador tenía pensión reconocida por el RAIS desde 2023 — hay justa causa para terminar el contrato (Art. 62 num. 14 CST), pendiente solo del cumplimiento de requisitos de la C-1037/2003.</p>
+      <p>2. El trabajador incumplió órdenes laborales legítimas en su calidad de supernumerario sin justificación médica válida (Art. 62 num. 6 y 9 CST).</p>
+      <p>3. El trabajador puede acogerse a la ventana de traslado de la <strong>Ley 2381 de 2024</strong> por vía administrativa — lo que haría innecesario el proceso judicial.</p>
+      <p>4. La empresa solicitó vinculación al proceso como tercero interesado.</p>
+    </div>
+  </div>
+
+  <!-- ── APERTURA ── -->
+  <div id="apertura" class="sec">
+    <div class="sec-header">
+      <p class="sec-title">Apertura de Audiencia</p>
+      <p class="sec-sub">// SALA DE AUDIENCIAS · 9:00 A.M. · 26 DE ABRIL DE 2026</p>
+    </div>
+
+    <div class="gavel-strike">🔨 🔨 🔨 — Se abre la audiencia</div>
+
+    <div class="dialogue-scene">
+      <div class="scene-label">Instalación del despacho</div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza Suárez Herrera</div>
+          <div class="bubble-text">Buenos días a todos. Se da apertura a la audiencia de juicio oral dentro del proceso radicado bajo el número SIM-2026-LAB-0047, en el que figura como demandante el señor Carlos Humberto Vargas Medina y como demandada la empresa Distribuidora Distrileco S.A.S. Antes de iniciar, le recuerdo a las partes que todas las afirmaciones deben estar sustentadas en normas y pruebas, y que esta sala se rige por el principio de lealtad procesal. ¿Están las partes listas?</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar emp-abg">👨‍💼<span class="av-name">ABG. EMPRESA</span></div>
+        <div class="bubble emp-bbl">
+          <div class="speaker-tag">Dr. Ramírez · Apoderado de la Empresa</div>
+          <div class="bubble-text">Buenos días, señora jueza. Dr. Alejandro Ramírez, apoderado de Distribuidora Distrileco S.A.S. Sí, estamos listos y reiteramos la solicitud de que se evalúe la nueva realidad normativa introducida por la <span class="legal-cite">Ley 2381/2024</span> respecto a la presente controversia.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar trab-abg">👨‍💼<span class="av-name">ABG. TRABAJADOR</span></div>
+        <div class="bubble tabg-bbl">
+          <div class="speaker-tag">Dr. Montoya · Apoderado del Trabajador</div>
+          <div class="bubble-text">Buenos días. Dr. Hernán Montoya, apoderado del señor Vargas. Listos, señora jueza. Y dejamos constancia preliminar de que la empresa ha venido construyendo un expediente de incumplimientos laborales en clara represalia por el ejercicio del derecho de acción del trabajador.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza Suárez Herrera</div>
+          <div class="bubble-text">Queda constancia de la observación del apoderado del demandante. Procederemos en orden. Primero escucharé los alegatos de la empresa sobre la causal de terminación invocada, luego la defensa del trabajador, y finalmente el debate probatorio. Señor Ramírez, tiene usted la palabra.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── POSICIÓN EMPRESA ── -->
+  <div id="empresa" class="sec">
+    <div class="sec-header">
+      <p class="sec-title">Posición de la Empresa</p>
+      <p class="sec-sub">// ARGUMENTOS DEL APODERADO DE DISTRILECO S.A.S.</p>
+    </div>
+
+    <div class="dialogue-scene">
+      <div class="scene-label">Argumentos principales — Empresa</div>
+
+      <div class="speech">
+        <div class="avatar emp-abg">👨‍💼<span class="av-name">ABG. EMPRESA</span></div>
+        <div class="bubble emp-bbl">
+          <div class="speaker-tag">Dr. Ramírez · Empresa</div>
+          <div class="bubble-text">Señora jueza, el señor Vargas cumplió los requisitos de pensión de vejez en el año 2023 y el fondo Porvenir le reconoció la pensión mediante resolución No. XXX. Esto activa la justa causa del <span class="legal-cite">Art. 62 num. 14 CST</span> para terminar el contrato sin indemnización. Esta es la norma, y la empresa tiene derecho a hacer uso de ella.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza Suárez Herrera</div>
+          <div class="bubble-text">Doctor Ramírez, ¿cómo responde usted al condicionamiento establecido en la <span class="legal-cite">Sentencia C-1037/2003</span> de la Corte Constitucional, que exige inclusión en nómina y garantía de la primera mesada como presupuesto para que opere esa terminación?</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar emp-abg">👨‍💼<span class="av-name">ABG. EMPRESA</span></div>
+        <div class="bubble emp-bbl">
+          <div class="speaker-tag">Dr. Ramírez · Empresa</div>
+          <div class="bubble-text">Señora jueza, precisamente ahí está el núcleo del problema. El impedimento para que se cumplan esos presupuestos NO proviene de la empresa ni del fondo Porvenir — proviene de la propia conducta procesal del trabajador. Es él quien demandó la ineficacia del traslado, generando una incertidumbre jurídica que congela el proceso de inclusión en nómina. En términos simples: el trabajador creó deliberadamente el obstáculo que ahora usa como escudo para no ser retirado. Eso es abuso del derecho, señora jueza, proscrito por el <span class="legal-cite">Art. 95 CN</span> y el <span class="legal-cite">Art. 830 CCo</span>.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar emp-abg">👨‍💼<span class="av-name">ABG. EMPRESA</span></div>
+        <div class="bubble emp-bbl">
+          <div class="speaker-tag">Dr. Ramírez · Empresa — continuación</div>
+          <div class="bubble-text">Adicionalmente, señora jueza, tenemos una segunda causal completamente independiente. El señor Vargas, en su calidad de supernumerario — cargo cuya esencia es precisamente cubrir ausencias — se negó a cumplir la orden laboral de reemplazar a un vendedor en vacaciones en la zona asignada. Argumentó motivos de salud verbalmente. La empresa le requirió formalmente certificado médico con restricciones funcionales específicas. El trabajador NO lo presentó. Eso configura incumplimiento de obligaciones laborales bajo el <span class="legal-cite">Art. 62 num. 6 CST</span> y deficiente rendimiento bajo el <span class="legal-cite">Art. 62 num. 9 CST</span>.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar emp-abg">👨‍💼<span class="av-name">ABG. EMPRESA</span></div>
+        <div class="bubble emp-bbl">
+          <div class="speaker-tag">Dr. Ramírez · Empresa — tercer argumento</div>
+          <div class="bubble-text">Por último, señora jueza, la <span class="legal-cite">Ley 2381 de 2024</span>, en su artículo 76, abrió una ventana de traslado administrativo hasta el 16 de julio de 2026. Si el trabajador cumple los requisitos del régimen de transición, puede obtener exactamente lo que busca — volver a Colpensiones y obtener una mesada mayor — por vía administrativa, en semanas, sin necesidad de continuar este proceso. La empresa informó formalmente de esta posibilidad. La negativa del trabajador a explorar esta vía revela que el verdadero objetivo no es la mesada, sino la permanencia forzada en el empleo.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── POSICIÓN TRABAJADOR ── -->
+  <div id="trabajador" class="sec">
+    <div class="sec-header">
+      <p class="sec-title">Posición del Trabajador</p>
+      <p class="sec-sub">// ARGUMENTOS DEL APODERADO DEL SR. VARGAS MEDINA</p>
+    </div>
+
+    <div class="dialogue-scene">
+      <div class="scene-label">Argumentos principales — Trabajador</div>
+
+      <div class="speech">
+        <div class="avatar trab-abg">👨‍💼<span class="av-name">ABG. TRABAJADOR</span></div>
+        <div class="bubble tabg-bbl">
+          <div class="speaker-tag">Dr. Montoya · Trabajador</div>
+          <div class="bubble-text">Señora jueza, mi representado tiene 59 años, 22 años de servicio ininterrumpido a esta empresa, y fue víctima de una asesoría deficiente cuando se trasladó al RAIS en 2002. Nunca se le explicó que renunciaba al régimen de transición que le garantizaba una pensión digna. Eso está documentado y sustentado en la jurisprudencia de la <span class="legal-cite">CSJ, Sala Laboral, Sent. SL4739-2022</span> sobre ineficacia de traslado por ausencia de información suficiente.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar trab-abg">👨‍💼<span class="av-name">ABG. TRABAJADOR</span></div>
+        <div class="bubble tabg-bbl">
+          <div class="speaker-tag">Dr. Montoya · Trabajador — argumento C-1037</div>
+          <div class="bubble-text">La <span class="legal-cite">Sentencia C-1037/2003</span> es clara y vinculante: mientras no haya inclusión en nómina y garantía de primera mesada, la empresa NO puede terminar el contrato. Este es un requisito constitucional que protege el mínimo vital de mi representado. No existe mesada garantizada hoy. Por tanto, cualquier terminación sería un despido sin justa causa, con reintegro y salarios caídos a cargo de la empresa.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar trab-abg">👨‍💼<span class="av-name">ABG. TRABAJADOR</span></div>
+        <div class="bubble tabg-bbl">
+          <div class="speaker-tag">Dr. Montoya · Trabajador — sobre la salud</div>
+          <div class="bubble-text">En cuanto al tema del supernumerario, mi representado padece condición de salud diagnosticada que le limita desplazamientos prolongados en zonas de difícil acceso. La empresa le asignó zonas rurales del Oriente Antioqueño que implican viajes de más de 4 horas. El hecho de que no haya presentado el certificado en el plazo exigido se debe a que apenas está siendo atendido por su EPS. No configura incumplimiento doloso sino una situación de salud real que la empresa debe verificar con objetividad médica, no con criterio sancionatorio.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar trabajador">👴<span class="av-name">TRABAJADOR</span></div>
+        <div class="bubble trab-bbl">
+          <div class="speaker-tag">Sr. Vargas Medina — Declaración de parte</div>
+          <div class="bubble-text">Señora jueza, yo dediqué 22 años de mi vida a esa empresa. Nunca me explicaron qué perdía al trasladarme al fondo privado. Hoy me jubilo con ochocientos mil pesos cuando podría recibir tres millones. Eso no es justo. Y ahora la empresa me asigna zonas que nunca manejé como vendedor solo para crearme problemas y echarme. Yo quiero mi pensión digna, no quedarme en la empresa para siempre.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar trab-abg">👨‍💼<span class="av-name">ABG. TRABAJADOR</span></div>
+        <div class="bubble tabg-bbl">
+          <div class="speaker-tag">Dr. Montoya · Sobre Ley 2381</div>
+          <div class="bubble-text">Respecto a la Ley 2381, señora jueza, reconocemos que abre una ventana de traslado. Sin embargo, mi representado tiene derecho a elegir la vía que considere más conveniente para sus intereses. Si prefiere la vía judicial para obtener mayor certeza jurídica sobre la ineficacia del traslado original y sus efectos retroactivos, esa es una decisión legítima que no puede ser usada en su contra.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DEBATE ── -->
+  <div id="debate" class="sec">
+    <div class="sec-header">
+      <p class="sec-title">Debate Probatorio</p>
+      <p class="sec-sub">// EL JUEZ INTERROGA Y LAS PARTES CONFRONTAN</p>
+    </div>
+
+    <div class="dialogue-scene">
+      <div class="scene-label">Interrogatorio del juez — Punto neurálgico</div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza Suárez Herrera</div>
+          <div class="bubble-text">Doctor Montoya, le hago una pregunta directa: ¿su representado cumple los requisitos de la <span class="legal-cite">Ley 2381/2024</span> para trasladarse administrativamente a Colpensiones antes del 16 de julio de 2026? ¿Ha verificado esa posibilidad?</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar trab-abg">👨‍💼<span class="av-name">ABG. TRABAJADOR</span></div>
+        <div class="bubble tabg-bbl">
+          <div class="speaker-tag">Dr. Montoya</div>
+          <div class="bubble-text">Señora jueza... debemos reconocer que el señor Vargas posiblemente sí cumple los requisitos de semanas cotizadas para el traslado bajo la Ley 2381. Pero, como dije, tiene derecho a la vía judicial.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza Suárez Herrera</div>
+          <div class="bubble-text">La sala toma nota. Si el trabajador puede obtener por vía administrativa en semanas lo mismo que busca judicialmente en años, la negativa a explorar esa vía es un dato relevante sobre la verdadera intención del proceso. Continúo. Doctor Ramírez, ¿tiene la empresa constancia escrita del requerimiento de certificado médico al trabajador y del vencimiento del plazo sin respuesta?</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar emp-abg">👨‍💼<span class="av-name">ABG. EMPRESA</span></div>
+        <div class="bubble emp-bbl">
+          <div class="speaker-tag">Dr. Ramírez · Empresa</div>
+          <div class="bubble-text">Sí, señora jueza. Aportamos como prueba documental: primero, la comunicación interna de asignación de reemplazo fechada 26 de abril de 2026, firmada con copia por el trabajador; segundo, el acta de entrega con dos testigos cuando el trabajador intentó no firmar; tercero, el vencimiento del plazo de 5 días sin entrega de certificado médico. Todo en el anexo probatorio No. 4. La secuencia está completa y documentada.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza Suárez Herrera — Punto crítico</div>
+          <div class="bubble-text">Ahora el punto más delicado del debate. Doctor Montoya: la <span class="legal-cite">CSJ, Sala Laboral, Sent. SL1360-2018</span> estableció que el principio de inmediatez no aplica a la causal del numeral 14. Y la <span class="legal-cite">CSJ SL5322-2020</span> señaló que si el trabajador crea artificialmente el impedimento para que se cumpla el requisito de la mesada, no puede invocar ese impedimento como protección. ¿Cómo responde a eso?</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar trab-abg">👨‍💼<span class="av-name">ABG. TRABAJADOR</span></div>
+        <div class="bubble tabg-bbl">
+          <div class="speaker-tag">Dr. Montoya</div>
+          <div class="bubble-text">Señora jueza, con el debido respeto, ejercer el derecho de acción no es crear un impedimento artificial. Es un derecho fundamental garantizado por el <span class="legal-cite">Art. 229 CN</span>. No puede equipararse el acceso a la justicia con el abuso del derecho. Si la tesis de la empresa prosperara, ningún trabajador podría demandar a su fondo sin arriesgar su empleo. Eso sería inconstitucional.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar emp-abg">👨‍💼<span class="av-name">ABG. EMPRESA</span></div>
+        <div class="bubble emp-bbl">
+          <div class="speaker-tag">Dr. Ramírez · Réplica</div>
+          <div class="bubble-text">El doctor Montoya tiene razón en que demandar es un derecho. Nadie lo niega. Pero hay una diferencia entre ejercer ese derecho y usarlo estratégicamente para prolongar indefinidamente una relación laboral que ya debería haber terminado, mientras se incumple simultáneamente con las obligaciones del cargo. Son dos cosas distintas. La empresa no objeta el proceso pensional — lo que no acepta es que ese proceso se convierta en un escudo laboral indefinido mientras el trabajador se niega a cumplir sus funciones de supernumerario.</div>
+        </div>
+      </div>
+
+      <div class="scene-label">El argumento del ius variandi — Zona asignada</div>
+
+      <div class="speech">
+        <div class="avatar trab-abg">👨‍💼<span class="av-name">ABG. TRABAJADOR</span></div>
+        <div class="bubble tabg-bbl">
+          <div class="speaker-tag">Dr. Montoya — Sobre la zona</div>
+          <div class="bubble-text">Señora jueza, el señor Vargas trabajó durante 22 años como vendedor en la zona urbana de Medellín. Asignarle como supernumerario zonas rurales del Oriente Antioqueño que nunca trabajó constituye una modificación sustancial de las condiciones laborales que excede el ius variandi del empleador, según lo establecido por la <span class="legal-cite">CSJ en múltiples providencias sobre Art. 23 CST</span>.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar emp-abg">👨‍💼<span class="av-name">ABG. EMPRESA</span></div>
+        <div class="bubble emp-bbl">
+          <div class="speaker-tag">Dr. Ramírez · Réplica sobre ius variandi</div>
+          <div class="bubble-text">Señora jueza, la naturaleza del contrato de supernumerario implica por definición flexibilidad geográfica para cubrir ausencias donde la empresa lo necesite. Si el contrato como supernumerario excluía ciertas zonas, eso debió pactarse expresamente. No hay cláusula de exclusión territorial en el contrato aportado. La asignación es legítima. Además, el Oriente Antioqueño es parte del territorio de operación comercial de la empresa, como consta en el certificado de constitución y en los contratos de distribución aportados como prueba.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza Suárez Herrera — Síntesis</div>
+          <div class="bubble-text">Bien. La sala tiene suficientes elementos para resolver. Voy a resumir los puntos debatidos antes del fallo: uno, existe pensión reconocida por el RAIS pero sin mesada efectiva por proceso judicial activo; dos, existe causal independiente de incumplimiento laboral documentada; tres, la Ley 2381/2024 ofrece una salida administrativa que el trabajador no ha explorado; cuatro, el contrato de supernumerario no excluye zonas expresamente. Voy a deliberar y retorno con el fallo.</div>
+        </div>
+      </div>
+
+      <div class="gavel-strike">🔨 — Receso de 15 minutos</div>
+    </div>
+  </div>
+
+  <!-- ── FALLO ── -->
+  <div id="fallo" class="sec">
+    <div class="sec-header">
+      <p class="sec-title">Fallo del Juzgado</p>
+      <p class="sec-sub">// SENTENCIA ORAL · JUZGADO 3° LABORAL DEL CIRCUITO</p>
+    </div>
+
+    <div class="gavel-strike">🔨 🔨 — Se reanuda la audiencia</div>
+
+    <div class="speech" style="margin-bottom:16px">
+      <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+      <div class="bubble juez-bbl">
+        <div class="speaker-tag">Jueza Suárez Herrera — Fallo Oral</div>
+        <div class="bubble-text">Administrando justicia en nombre de la República de Colombia y por autoridad de la ley, el Juzgado 3° Laboral del Circuito resuelve así:</div>
+      </div>
+    </div>
+
+    <div class="resolution parcial">
+      <h2>Fallo Parcialmente a Favor de la Empresa</h2>
+      <p>La empresa tiene argumentos jurídicamente válidos en <strong>dos frentes independientes</strong>, pero no puede ejecutar el retiro por pensión en este momento. La vía disciplinaria SÍ procede de inmediato.</p>
+    </div>
+
+    <div class="dialogue-scene">
+      <div class="scene-label">Decisión punto por punto</div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza — Punto 1: Causal pensional</div>
+          <div class="bubble-text">Primero: sobre la terminación por <span class="legal-cite">Art. 62 num. 14 CST</span>. La <span class="legal-cite">C-1037/2003</span> es norma constitucional vinculante. Mientras no haya mesada garantizada, la empresa NO puede terminar el contrato por esta causal sin incurrir en despido injusto. Sin embargo, esta sala advierte al apoderado del trabajador que si el señor Vargas reúne los requisitos de la <span class="legal-cite">Ley 2381/2024</span>, tiene la obligación de buena fe de explorar esa vía administrativa antes de continuar prolongando el proceso judicial. La sala dispondrá que las partes presenten en 10 días hábiles el reporte de semanas del trabajador en Colpensiones para evaluar esta alternativa.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza — Punto 2: Causal disciplinaria</div>
+          <div class="bubble-text">Segundo: sobre el incumplimiento en funciones de supernumerario. La empresa demostró con suficiencia: la asignación formal documentada, la notificación con testigos, el requerimiento de certificado médico y el incumplimiento del plazo sin respuesta. El contrato de supernumerario no excluye territorialmente las zonas asignadas. La empresa tiene derecho a continuar el proceso disciplinario por <span class="legal-cite">Art. 62 num. 6 y 9 CST</span> de forma completamente independiente al proceso pensional. Esta causal NO está condicionada por la <span class="legal-cite">C-1037/2003</span>.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza — Punto 3: Los argumentos de salud</div>
+          <div class="bubble-text">Tercero: sobre los argumentos de salud. La manifestación verbal sin soporte médico no tiene valor probatorio en derecho laboral colombiano según la <span class="legal-cite">Circular 022/2021 del Ministerio de Trabajo</span> y la jurisprudencia de la CSJ. Si el trabajador presenta en los próximos 5 días hábiles certificado médico con restricciones funcionales específicas emitido por su EPS, la empresa deberá evaluarlo y si hay restricciones reales, ajustar la asignación. Si no lo presenta, el incumplimiento queda plenamente configurado.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza — Punto 4: Abuso del derecho</div>
+          <div class="bubble-text">Cuarto: sobre el argumento de abuso del derecho invocado por la empresa. Esta sala considera que el ejercicio del derecho de acción es legítimo y no puede calificarse como abuso per se. Sin embargo, la dilación procesal injustificada y la negativa a explorar una solución administrativa disponible bajo la <span class="legal-cite">Ley 2381/2024</span> serán valoradas en la sentencia definitiva como indicios de ausencia de buena fe, conforme al <span class="legal-cite">Art. 63 CC</span> y el principio de lealtad procesal del <span class="legal-cite">CPTSS</span>.</div>
+        </div>
+      </div>
+
+      <div class="speech">
+        <div class="avatar juez">👩‍⚖️<span class="av-name">JUEZ</span></div>
+        <div class="bubble juez-bbl">
+          <div class="speaker-tag">Jueza — Resumen ejecutivo del fallo</div>
+          <div class="bubble-text">En síntesis: uno, la empresa NO puede retirar al trabajador por pensión hoy, pero tiene el derecho intacto para cuando se garantice la mesada. Dos, la empresa SÍ puede continuar el proceso disciplinario por incumplimiento de funciones de supernumerario — esa causal es autónoma e independiente. Tres, si el trabajador califica para la Ley 2381, el despacho lo instará a usar esa vía. Cuatro, ausencia de certificado médico en 5 días = incumplimiento laboral probado. Notifíquese.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="gavel-strike">🔨 🔨 🔨 — Se cierra la audiencia</div>
+
+    <div style="margin-top:16px">
+      <div class="score-grid">
+        <div class="score-box emp">
+          <h3>Empresa · Puntos ganados</h3>
+          <div class="score-n">3/4</div>
+          <div class="score-lbl">Disciplina viable · Salud sin prueba · Ley 2381 a su favor</div>
+        </div>
+        <div class="score-box trab">
+          <h3>Trabajador · Puntos ganados</h3>
+          <div class="score-n">1/4</div>
+          <div class="score-lbl">No puede ser retirado hoy por causal pensional</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="case-file" data-label="Siguiente paso recomendado para la empresa">
+      <p>✅ <strong>Continuar proceso disciplinario</strong> por incumplimiento de funciones de supernumerario — totalmente habilitado por el fallo.</p>
+      <p>✅ <strong>Verificar semanas del trabajador</strong> con Colpensiones para determinar si aplica la Ley 2381/2024 — el despacho lo ordenó.</p>
+      <p>✅ <strong>Esperar el certificado médico</strong> (plazo 5 días). Si no llega o es genérico: primera reconvención escrita.</p>
+      <p>✅ <strong>Mantener documentado</strong> cada incumplimiento para construir la causal del Art. 62 num. 9 CST (deficiente rendimiento).</p>
+    </div>
+
+    <div class="disc">
+      Esta es una simulación académica con fines informativos. No constituye asesoría jurídica ni reemplaza una consulta con abogado laboralista especializado. Todas las referencias normativas son reales y vigentes en Colombia a la fecha de esta publicación: CST · Ley 100/93 · Ley 797/03 · Ley 2381/24 · C-1037/03 CSJ · SL1360-2018 · SL5322-2020 · Art. 95 CN · Art. 229 CN · Art. 63 CC · CPTSS
+    </div>
+  </div>
+
+  <!-- ── LEYES ── -->
+  <div id="leyes" class="sec">
+    <div class="sec-header">
+      <p class="sec-title">Arsenal Normativo</p>
+      <p class="sec-sub">// TODAS LAS LEYES APLICADAS EN LA AUDIENCIA</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 62 num. 14 — Código Sustantivo del Trabajo</div>
+      <p>Justa causa de terminación del contrato por parte del empleador: el reconocimiento al trabajador de la pensión de jubilación o invalidez estando al servicio de la empresa.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 62 num. 6 — CST · Incumplimiento de obligaciones</div>
+      <p>Cualquier violación grave de las obligaciones o prohibiciones especiales que incumben al trabajador, según los artículos 58 y 60 del CST, o cualquier falta grave calificada como tal en pactos, convenciones colectivas o reglamento.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 62 num. 9 — CST · Deficiente rendimiento</div>
+      <p>El deficiente rendimiento en el trabajo en relación con la capacidad del trabajador y con el rendimiento promedio en labores análogas, cuando no se corrija en un plazo razonable a pesar de habérsele hecho dos reconvenciones escritas.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Sentencia C-1037 de 2003 — Corte Constitucional</div>
+      <p>Condiciona la validez del retiro por pensión a que no exista solución de continuidad entre la terminación del contrato y el inicio del pago efectivo de la mesada. Exige inclusión en nómina y garantía de primera mesada antes de la terminación.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">CSJ Sala Laboral · SL1360-2018 — Inmediatez no aplica</div>
+      <p>Establece que para la causal del numeral 14 del Art. 62 CST, el principio de inmediatez no aplica. El empleador puede ejercer este derecho en cualquier momento después del reconocimiento de la pensión, sin que opere término de caducidad.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">CSJ Sala Laboral · SL5322-2020 — Abuso del derecho</div>
+      <p>Señala que cuando el trabajador genera artificialmente los impedimentos para el cumplimiento de los requisitos de la C-1037/2003, no puede invocar esos impedimentos como protección frente al empleador.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">CSJ Sala Laboral · SL4739-2022 — Ineficacia de traslado</div>
+      <p>Establece los presupuestos para declarar la ineficacia del traslado al RAIS: ausencia de información suficiente, imparcial y completa al afiliado sobre las consecuencias del traslado, especialmente la pérdida del régimen de transición.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 36 — Ley 100 de 1993 · Régimen de transición</div>
+      <p>Protege a quienes al 1° de abril de 1994 tuvieran 35 años (mujeres) o 40 años (hombres), o 15 años de servicio. Les permite pensionarse bajo las condiciones del régimen anterior (ISS/Colpensiones) con mesadas más altas.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 13 — Ley 797 de 2003 · Solicitud de pensión por empleador</div>
+      <p>Cuando el trabajador cumple los requisitos de pensión y no la solicita dentro de los 30 días siguientes, el empleador puede iniciar el trámite directamente ante Colpensiones (Régimen de Prima Media). Esta facultad no aplica en fondos privados RAIS.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 76 — Ley 2381 de 2024 · Ventana de traslado</div>
+      <p>Reforma Pensional. Abre ventana de traslado administrativo hasta el 16 de julio de 2026 para personas en régimen de transición. Mujeres con 750+ semanas o 47+ años; hombres con 900+ semanas o 52+ años, pueden trasladarse de RAIS a Colpensiones sin proceso judicial.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 23 — CST · Facultades del empleador (Ius variandi)</div>
+      <p>El empleador tiene la potestad de dirigir, controlar y asignar funciones a sus trabajadores. El ius variandi permite modificaciones menores de condiciones laborales sin que constituya despido indirecto, siempre que no afecten gravemente el honor, dignidad, salario o situación personal del trabajador.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 95 CN + Art. 830 CCo · Abuso del derecho</div>
+      <p>La Constitución y el Código de Comercio proscriben el abuso del derecho. Un derecho subjetivo ejercido de forma desleal, con el único propósito de causar daño o de obtener ventajas indebidas, pierde su protección jurídica.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 229 CN · Derecho de acceso a la justicia</div>
+      <p>Garantiza a toda persona el derecho a acceder a la administración de justicia. El ejercicio del derecho de acción no puede ser sancionado per se, pero su ejercicio debe realizarse con lealtad procesal y buena fe.</p>
+    </div>
+
+    <div class="law-ref">
+      <div class="law-ref-title">Art. 63 — Código Civil · Buena fe</div>
+      <p>Clasifica la culpa y la buena fe. En materia laboral, la buena fe es exigible a ambas partes del contrato. La mala fe o negligencia manifiesta puede tener consecuencias procesales adversas para quien la ejerce.</p>
+    </div>
+
+    <div class="disc">
+      Simulación académica · Normas vigentes en Colombia · Abril 2026 · Desarrollada por Vibras Positivas HM — Derechos de Autor Reservados
+    </div>
+  </div>
+
+  <footer>Vibras Positivas HM — Derechos de Autor Reservados · Simulación Judicial · Expediente SIM-2026-LAB-0047</footer>
+</div>
+
+<script>
+  function goApp() {
+    const s = document.getElementById('splash');
+    s.style.transition = 'opacity 0.6s';
+    s.style.opacity = '0';
+    setTimeout(() => {
+      s.style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+    }, 600);
+  }
+
+  function show(id, btn) {
+    document.querySelectorAll('.sec').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+    window.scrollTo(0, 0);
+  }
+</script>
+</body>
+</html>
